@@ -1,0 +1,55 @@
+x-production-logging: &production-logging
+  driver: json-file
+  options:
+    max-size: ${LOG_MAX_SIZE:-10m}
+    max-file: '${LOG_MAX_FILES:-5}'
+
+services:
+  postgres:
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vora}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD for production}
+      POSTGRES_DB: ${POSTGRES_DB:-vora}
+    logging: *production-logging
+
+  redis:
+    logging: *production-logging
+
+  migrate:
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vora}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD for production}@postgres:5432/${POSTGRES_DB:-vora}
+    logging: *production-logging
+
+  api:
+    ports:
+      - ${VORA_BIND_ADDRESS:-127.0.0.1}:${API_PUBLISHED_PORT:-4000}:4000
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vora}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD for production}@postgres:5432/${POSTGRES_DB:-vora}
+      VORA_INTERNAL_SERVICE_SECRET: ${VORA_INTERNAL_SERVICE_SECRET:?set VORA_INTERNAL_SERVICE_SECRET for production}
+      VORA_MASTER_KEY: ${VORA_MASTER_KEY:?set VORA_MASTER_KEY for production}
+      VORA_ALLOWED_LOCAL_ROOTS: ${VORA_ALLOWED_LOCAL_ROOTS:-/app/data/repositories}
+      VORA_ALLOW_PRIVATE_PROVIDER_URLS: ${VORA_ALLOW_PRIVATE_PROVIDER_URLS:-false}
+    logging: *production-logging
+
+  worker:
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vora}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD for production}@postgres:5432/${POSTGRES_DB:-vora}
+      VORA_INTERNAL_SERVICE_SECRET: ${VORA_INTERNAL_SERVICE_SECRET:?set VORA_INTERNAL_SERVICE_SECRET for production}
+      VORA_MASTER_KEY: ${VORA_MASTER_KEY:?set VORA_MASTER_KEY for production}
+      VORA_USE_FAKE_MODEL: ${VORA_USE_FAKE_MODEL:-false}
+    logging: *production-logging
+
+  runner:
+    environment:
+      NODE_ENV: production
+      VORA_INTERNAL_SERVICE_SECRET: ${VORA_INTERNAL_SERVICE_SECRET:?set VORA_INTERNAL_SERVICE_SECRET for production}
+    logging: *production-logging
+
+  web:
+    ports:
+      - ${VORA_BIND_ADDRESS:-127.0.0.1}:${WEB_PUBLISHED_PORT:-3000}:3000
+    environment:
+      NODE_ENV: production
+    logging: *production-logging

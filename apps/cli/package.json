@@ -1,0 +1,28 @@
+{
+  "name": "@vora/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "vora": "./dist/index.js"
+  },
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src/ test/",
+    "test": "pnpm build && vitest run",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@vora/database": "workspace:*",
+    "commander": "^14.0.0"
+  },
+  "devDependencies": {
+    "@vora/tsconfig": "workspace:*",
+    "@types/node": "^22.15.29",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.3"
+  }
+}

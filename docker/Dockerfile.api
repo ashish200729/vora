@@ -1,0 +1,29 @@
+FROM node:22-alpine AS base
+RUN apk add --no-cache python3 make g++
+RUN corepack enable && corepack prepare pnpm@10.11.0 --activate
+WORKDIR /app
+
+FROM base AS deps
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY apps ./apps
+COPY packages ./packages
+RUN pnpm install --frozen-lockfile --filter @vora/api...
+
+FROM base AS builder
+COPY --from=deps /app ./
+COPY . .
+RUN pnpm --filter @vora/api... build
+
+FROM node:22-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+ENV DATA_DIR=/app/data
+RUN mkdir -p /app/data && chown node:node /app/data
+COPY --chown=node:node --from=builder /app/apps/api/dist ./apps/api/dist
+COPY --chown=node:node --from=builder /app/apps/api/package.json ./apps/api/package.json
+COPY --chown=node:node --from=builder /app/node_modules ./node_modules
+COPY --chown=node:node --from=builder /app/apps/api/node_modules ./apps/api/node_modules
+COPY --chown=node:node --from=builder /app/packages ./packages
+USER node
+EXPOSE 4000
+CMD ["node", "apps/api/dist/server.js"]

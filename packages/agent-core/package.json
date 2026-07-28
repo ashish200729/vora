@@ -1,0 +1,37 @@
+{
+  "name": "@vora/agent-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src/",
+    "test": "vitest run --passWithNoTests",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.29",
+    "@vora/tsconfig": "workspace:*",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.3"
+  },
+  "dependencies": {
+    "@vora/agent-tools": "workspace:*",
+    "@vora/event-protocol": "workspace:*",
+    "@vora/git": "workspace:*",
+    "@vora/model-providers": "workspace:*",
+    "@vora/sandbox": "workspace:*",
+    "@vora/shared-types": "workspace:*",
+    "zod": "^3.25.76"
+  }
+}

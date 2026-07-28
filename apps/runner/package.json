@@ -1,0 +1,27 @@
+{
+  "name": "@vora/runner",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src/",
+    "test": "vitest run --passWithNoTests",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@vora/config": "workspace:*",
+    "@vora/logger": "workspace:*",
+    "@vora/sandbox": "workspace:*"
+  },
+  "devDependencies": {
+    "@vora/tsconfig": "workspace:*",
+    "@types/node": "^22.15.29",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.3"
+  }
+}

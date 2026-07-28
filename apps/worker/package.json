@@ -1,0 +1,38 @@
+{
+  "name": "@vora/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src/",
+    "test": "vitest run --passWithNoTests",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@vora/agent-core": "workspace:*",
+    "@vora/config": "workspace:*",
+    "@vora/database": "workspace:*",
+    "@vora/git": "workspace:*",
+    "@vora/logger": "workspace:*",
+    "@vora/model-providers": "workspace:*",
+    "@vora/repository-analysis": "workspace:*",
+    "@vora/sandbox": "workspace:*",
+    "@vora/shared-types": "workspace:*",
+    "bullmq": "^5.53.2",
+    "ioredis": "^5.6.1",
+    "pg": "^8.16.0",
+    "zod": "^3.25.56"
+  },
+  "devDependencies": {
+    "@vora/tsconfig": "workspace:*",
+    "@types/node": "^22.15.29",
+    "@types/pg": "^8.15.4",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.3"
+  }
+}
