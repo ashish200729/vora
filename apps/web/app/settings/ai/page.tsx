@@ -1,10 +1,5 @@
-import { SettingsPlaceholder } from '@/components/settings/settings-placeholder';
+import { SettingsAiView } from '@/components/settings/settings-ai-view';
 
 export default function SettingsAiPage() {
-  return (
-    <SettingsPlaceholder
-      title="AI"
-      description="Model defaults, effort, and how Vora behaves across tasks."
-    />
-  );
+  return <SettingsAiView />;
 }

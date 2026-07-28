@@ -1,172 +1,76 @@
 'use client';
 
-import { FolderIcon, MagnifyingGlassIcon, PlusIcon } from '@phosphor-icons/react';
+import {
+  ArrowSquareOutIcon,
+  GraduationCapIcon,
+  MagnifyingGlassIcon,
+  PlugsConnectedIcon,
+  PlusIcon,
+} from '@phosphor-icons/react';
+import Link from 'next/link';
 import { useDeferredValue, useMemo, useState } from 'react';
 
 import { IntegrationRow } from '@/components/customize/integration-row';
-import { ProviderByokDialog } from '@/components/customize/provider-byok-dialog';
+import { McpEditorDialog } from '@/components/customize/mcp-editor-dialog';
+import { SkillEditorDialog } from '@/components/customize/skill-editor-dialog';
 import { ProjectConfigDialog } from '@/components/projects/project-config-dialog';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
-import {
-  useEnvironment,
-  useGitHubConnection,
-  usePlugins,
-  useProjects,
-  useProviders,
-  useSecrets,
-  useUpdatePlugin,
-  useUpdateProvider,
-} from '@/lib/api/hooks';
-import type { Provider } from '@/lib/api/types';
+import { useGitHubConnection, usePlugins, useUpdatePlugin } from '@/lib/api/hooks';
+import type { Plugin } from '@/lib/api/types';
+import { useSkillActions, useSkills, type Skill } from '@/lib/skills/store';
 import { cn } from '@/lib/utils';
-import type { CustomizeIntegration, CustomizeKindFilter, CustomizeScope } from '@/types/customize';
-
-const MODEL_PROVIDER_DISCOVER_ID = 'discover:model_provider';
+import type { CustomizeIntegration, CustomizeKindFilter } from '@/types/customize';
 
 const kindFilters: { id: CustomizeKindFilter; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'plugin', label: 'Plugins' },
-  { id: 'mcp', label: 'MCPs' },
+  { id: 'mcp', label: 'MCP servers' },
   { id: 'skill', label: 'Skills' },
 ];
 
-const scopeOptions: { id: CustomizeScope; label: string }[] = [
-  { id: 'self', label: 'Myself' },
-  { id: 'team', label: 'Team' },
-];
-
-function filterIntegrations({
-  integrations,
-  query,
-  scope,
-  repositoryId,
-  kind,
-}: {
-  integrations: CustomizeIntegration[];
-  query: string;
-  scope: CustomizeScope;
-  repositoryId: string;
-  kind: CustomizeKindFilter;
-}) {
-  const normalizedQuery = query.trim().toLowerCase();
-
-  return integrations.filter((integration) => {
-    if (integration.scope !== scope) {
-      return false;
-    }
-
-    if (repositoryId !== 'all') {
-      const matchesRepo =
-        integration.repositoryIds.length === 0 || integration.repositoryIds.includes(repositoryId);
-
-      if (!matchesRepo) {
-        return false;
-      }
-    }
-
-    if (kind !== 'all' && integration.kind !== kind) {
-      return false;
-    }
-
-    if (!normalizedQuery) {
-      return true;
-    }
-
-    const haystack = [
-      integration.name,
-      integration.description,
-      integration.category,
-      integration.connectedAccount,
-    ]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
-
-    return haystack.includes(normalizedQuery);
-  });
+function matchesQuery(integration: CustomizeIntegration, query: string) {
+  if (!query) return true;
+  const haystack = [
+    integration.name,
+    integration.description,
+    integration.category,
+    integration.connectedAccount,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  return haystack.includes(query);
 }
 
-function groupByCategory(integrations: CustomizeIntegration[]) {
-  const groups = new Map<string, CustomizeIntegration[]>();
+function IntegrationSection({
+  title,
+  integrations,
+  onConnect,
+  onDisconnect,
+  onSettings,
+}: {
+  title: string;
+  integrations: CustomizeIntegration[];
+  onConnect?: (id: string) => void;
+  onDisconnect?: (id: string) => void;
+  onSettings?: (id: string) => void;
+}) {
+  if (integrations.length === 0) return null;
 
+  const groups = new Map<string, CustomizeIntegration[]>();
   for (const integration of integrations) {
     const current = groups.get(integration.category) ?? [];
     current.push(integration);
     groups.set(integration.category, current);
   }
 
-  return Array.from(groups.entries());
-}
-
-function SegmentedControl<T extends string>({
-  value,
-  options,
-  onChange,
-  ariaLabel,
-}: {
-  value: T;
-  options: { id: T; label: string }[];
-  onChange: (value: T) => void;
-  ariaLabel: string;
-}) {
-  return (
-    <div
-      role="radiogroup"
-      aria-label={ariaLabel}
-      className="bg-muted/70 inline-flex shrink-0 rounded-lg p-0.5"
-    >
-      {options.map((option) => {
-        const isActive = value === option.id;
-
-        return (
-          <button
-            key={option.id}
-            type="button"
-            role="radio"
-            aria-checked={isActive}
-            onClick={() => onChange(option.id)}
-            className={cn(
-              'rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors',
-              'focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-2',
-              isActive
-                ? 'bg-background text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {option.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function IntegrationSection({
-  title,
-  groups,
-  onConnect,
-  onDisconnect,
-  onSettings,
-}: {
-  title: string;
-  groups: [string, CustomizeIntegration[]][];
-  onConnect?: (id: string) => void;
-  onDisconnect?: (id: string) => void;
-  onSettings?: (id: string) => void;
-}) {
-  if (groups.length === 0) {
-    return null;
-  }
-
   return (
     <section className="mb-10 last:mb-0">
       <h2 className="text-muted-foreground mb-4 text-[13px] font-medium">{title}</h2>
-
       <div className="space-y-6">
-        {groups.map(([category, items]) => (
+        {Array.from(groups.entries()).map(([category, items]) => (
           <div key={category}>
             <h3 className="text-foreground mb-1 text-sm font-medium">{category}</h3>
             <div>
@@ -188,28 +92,20 @@ function IntegrationSection({
 }
 
 export function CustomizeMarketplace() {
-  const projects = useProjects();
   const plugins = usePlugins();
-  const providers = useProviders();
-  const secrets = useSecrets();
   const github = useGitHubConnection();
   const updatePlugin = useUpdatePlugin();
-  const updateProvider = useUpdateProvider();
+  const skills = useSkills();
+  const skillActions = useSkillActions();
+
   const [query, setQuery] = useState('');
-  const [scope, setScope] = useState<CustomizeScope>('team');
-  const [repositoryId, setRepositoryId] = useState('all');
   const [kind, setKind] = useState<CustomizeKindFilter>('all');
-  const [providerDialogOpen, setProviderDialogOpen] = useState(false);
   const [repositoryDialogOpen, setRepositoryDialogOpen] = useState(false);
-  const [editingProvider, setEditingProvider] = useState<Provider | null>(null);
-  const environment = useEnvironment(repositoryId === 'all' ? null : repositoryId);
-  const repositories = useMemo(
-    () => [
-      { id: 'all', label: 'All repositories' },
-      ...(projects.data ?? []).map((project) => ({ id: project.id, label: project.slug })),
-    ],
-    [projects.data],
-  );
+  const [mcpDialogOpen, setMcpDialogOpen] = useState(false);
+  const [editingPlugin, setEditingPlugin] = useState<Plugin | null>(null);
+  const [skillDialogOpen, setSkillDialogOpen] = useState(false);
+  const [editingSkill, setEditingSkill] = useState<Skill | null>(null);
+
   const integrations = useMemo<CustomizeIntegration[]>(
     () => [
       {
@@ -225,42 +121,14 @@ export function CustomizeMarketplace() {
         scope: 'team' as const,
         repositoryIds: [] as string[],
       },
-      ...(providers.data ?? []).map((provider) => ({
-        id: `provider:${provider.id}`,
-        name: provider.name,
-        description: provider.baseUrl
-          ? `${provider.providerType.replaceAll('_', ' ')} · ${provider.baseUrl}`
-          : `${provider.providerType.replaceAll('_', ' ')} model provider`,
-        category: 'Model providers',
-        kind: 'plugin' as const,
-        brand: 'generic' as const,
-        status: provider.enabled ? ('connected' as const) : ('available' as const),
-        connectedAccount: provider.hasApiKey
-          ? `${provider.providerType.replaceAll('_', ' ')} · key configured${
-              provider.modelCount ? ` · ${provider.modelCount} models` : ''
-            }`
-          : provider.providerType.replaceAll('_', ' '),
-        scope: 'team' as const,
-        repositoryIds: [] as string[],
-      })),
-      {
-        id: MODEL_PROVIDER_DISCOVER_ID,
-        name: 'Model provider',
-        description:
-          'Connect OpenAI, Anthropic, Google Gemini, Ollama, or an OpenAI-compatible gateway and discover its models.',
-        category: 'Model providers',
-        kind: 'plugin' as const,
-        brand: 'generic' as const,
-        status: 'available' as const,
-        scope: 'team' as const,
-        repositoryIds: [] as string[],
-      },
       ...(plugins.data ?? []).map((plugin) => ({
         id: `plugin:${plugin.id}`,
         name: plugin.name,
         description:
           plugin.endpoint ??
-          (plugin.command ? `${plugin.command} ${(plugin.args ?? []).join(' ')}` : undefined),
+          (plugin.command
+            ? `${plugin.command} ${(plugin.args ?? []).join(' ')}`.trim()
+            : undefined),
         category: 'MCP servers',
         kind: 'mcp' as const,
         brand: 'generic' as const,
@@ -269,82 +137,52 @@ export function CustomizeMarketplace() {
         scope: 'team' as const,
         repositoryIds: plugin.projectId ? [plugin.projectId] : [],
       })),
-      ...(secrets.data ?? [])
-        .filter((secret) => secret.name !== 'github-connection-token')
-        .map((secret) => ({
-          id: `secret:${secret.id}`,
-          name: secret.name,
-          description: secret.description ?? `${secret.scope} credential`,
-          category: 'Secrets',
-          kind: 'plugin' as const,
-          brand: 'generic' as const,
-          status: 'connected' as const,
-          connectedAccount: `${secret.scope} secret`,
-          scope: 'team' as const,
-          repositoryIds: secret.scope === 'project' && secret.scopeId ? [secret.scopeId] : [],
-          readOnly: true,
-        })),
-      ...(environment.data
-        ? [
-            {
-              id: `environment:${environment.data.id}`,
-              name: environment.data.name,
-              description: environment.data.dockerfilePath
-                ? `Dockerfile: ${environment.data.dockerfilePath}`
-                : `Build context: ${environment.data.buildContext}`,
-              category: 'Environment',
-              kind: 'plugin' as const,
-              brand: 'generic' as const,
-              status: 'connected' as const,
-              connectedAccount: environment.data.enabled ? 'enabled' : 'disabled',
-              scope: 'team' as const,
-              repositoryIds: [environment.data.projectId],
-              readOnly: true,
-            },
-          ]
-        : []),
+      ...skills.map((skill) => ({
+        id: `skill:${skill.id}`,
+        name: skill.name,
+        description: skill.description || skill.instructions,
+        category: 'Skills',
+        kind: 'skill' as const,
+        brand: 'generic' as const,
+        status: skill.enabled ? ('connected' as const) : ('available' as const),
+        connectedAccount: skill.description || undefined,
+        scope: 'self' as const,
+        repositoryIds: [] as string[],
+      })),
     ],
-    [environment.data, github.data, plugins.data, providers.data, secrets.data],
+    [github.data, plugins.data, skills],
   );
 
   const deferredQuery = useDeferredValue(query);
+  const normalizedQuery = deferredQuery.trim().toLowerCase();
 
-  const filteredIntegrations = useMemo(
+  const filtered = useMemo(
     () =>
-      filterIntegrations({
-        integrations,
-        query: deferredQuery,
-        scope,
-        repositoryId,
-        kind,
-      }),
-    [integrations, deferredQuery, scope, repositoryId, kind],
-  );
-
-  const addedIntegrations = useMemo(
-    () => filteredIntegrations.filter((integration) => integration.status === 'connected'),
-    [filteredIntegrations],
-  );
-
-  const discoverIntegrations = useMemo(
-    () =>
-      filteredIntegrations.filter(
-        (integration) => integration.status === 'available' || integration.status === 'coming-soon',
+      integrations.filter(
+        (integration) =>
+          (kind === 'all' || integration.kind === kind) &&
+          matchesQuery(integration, normalizedQuery),
       ),
-    [filteredIntegrations],
+    [integrations, kind, normalizedQuery],
   );
 
-  const addedGroups = useMemo(() => groupByCategory(addedIntegrations), [addedIntegrations]);
-  const discoverGroups = useMemo(
-    () => groupByCategory(discoverIntegrations),
-    [discoverIntegrations],
+  const added = useMemo(
+    () => filtered.filter((integration) => integration.status === 'connected'),
+    [filtered],
   );
+  const discover = useMemo(
+    () => filtered.filter((integration) => integration.status !== 'connected'),
+    [filtered],
+  );
+  const hasResults = added.length > 0 || discover.length > 0;
 
-  const hasResults = addedGroups.length > 0 || discoverGroups.length > 0;
-
-  const openCreateProvider = () => {
-    setEditingProvider(null);
-    setProviderDialogOpen(true);
+  const openAddMcp = () => {
+    setEditingPlugin(null);
+    setMcpDialogOpen(true);
+  };
+  const openAddSkill = () => {
+    setEditingSkill(null);
+    setSkillDialogOpen(true);
   };
 
   const handleConnect = (id: string) => {
@@ -352,16 +190,12 @@ export function CustomizeMarketplace() {
       setRepositoryDialogOpen(true);
       return;
     }
-    if (id === MODEL_PROVIDER_DISCOVER_ID) {
-      openCreateProvider();
-      return;
-    }
     const [itemKind, itemId] = id.split(':');
     if (itemKind === 'plugin' && itemId) {
       updatePlugin.mutate({ pluginId: itemId, input: { enabled: true } });
     }
-    if (itemKind === 'provider' && itemId) {
-      updateProvider.mutate({ providerId: itemId, input: { enabled: true } });
+    if (itemKind === 'skill' && itemId) {
+      skillActions.update(itemId, { enabled: true });
     }
   };
 
@@ -374,8 +208,8 @@ export function CustomizeMarketplace() {
     if (itemKind === 'plugin' && itemId) {
       updatePlugin.mutate({ pluginId: itemId, input: { enabled: false } });
     }
-    if (itemKind === 'provider' && itemId) {
-      updateProvider.mutate({ providerId: itemId, input: { enabled: false } });
+    if (itemKind === 'skill' && itemId) {
+      skillActions.update(itemId, { enabled: false });
     }
   };
 
@@ -385,19 +219,21 @@ export function CustomizeMarketplace() {
       return;
     }
     const [itemKind, itemId] = id.split(':');
-    if (itemKind !== 'provider' || !itemId) return;
-    const provider = (providers.data ?? []).find((row) => row.id === itemId) ?? null;
-    setEditingProvider(provider);
-    setProviderDialogOpen(true);
+    if (itemKind === 'plugin' && itemId) {
+      const plugin = (plugins.data ?? []).find((row) => row.id === itemId) ?? null;
+      setEditingPlugin(plugin);
+      setMcpDialogOpen(true);
+    }
+    if (itemKind === 'skill' && itemId) {
+      const skill = skills.find((row) => row.id === itemId) ?? null;
+      setEditingSkill(skill);
+      setSkillDialogOpen(true);
+    }
   };
-
-  const selectedRepository =
-    repositories.find((repository) => repository.id === repositoryId) ?? repositories[0];
 
   const clearFilters = () => {
     setQuery('');
     setKind('all');
-    setRepositoryId('all');
   };
 
   return (
@@ -406,13 +242,23 @@ export function CustomizeMarketplace() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Customize</h1>
           <p className="text-muted-foreground mt-1 text-sm">
-            Manage source control, model providers, secrets, and runtime integrations.
+            Connect MCP servers and reusable skills for your coding agent. Model providers live in{' '}
+            <Link href="/settings/ai" className="text-foreground underline underline-offset-2">
+              Settings
+            </Link>
+            .
           </p>
         </div>
-        <Button type="button" size="sm" onClick={openCreateProvider}>
-          <PlusIcon className="size-3.5" />
-          Add provider
-        </Button>
+        <div className="flex shrink-0 gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={openAddSkill}>
+            <GraduationCapIcon className="size-3.5" />
+            New skill
+          </Button>
+          <Button type="button" size="sm" onClick={openAddMcp}>
+            <PlusIcon className="size-3.5" />
+            Add MCP
+          </Button>
+        </div>
       </header>
 
       <div className="mb-6 shrink-0 space-y-3">
@@ -425,76 +271,43 @@ export function CustomizeMarketplace() {
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search plugins, skills, MCPs..."
-            aria-label="Search plugins, skills, and MCPs"
+            placeholder="Search plugins, MCP servers, skills..."
+            aria-label="Search plugins, MCP servers, and skills"
             className="border-border/70 bg-card h-10 rounded-xl pl-9 text-[13px] shadow-none"
           />
         </div>
 
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
-            <SegmentedControl
-              value={scope}
-              options={scopeOptions}
-              onChange={setScope}
-              ariaLabel="Integration scope"
-            />
-
-            <Select value={repositoryId} onValueChange={(value) => setRepositoryId(value ?? 'all')}>
-              <SelectTrigger
-                size="default"
-                className="border-border/70 bg-card h-9 min-w-[9.5rem] rounded-lg px-2.5 text-[13px]"
+        <div
+          role="radiogroup"
+          aria-label="Integration type"
+          className="scrollbar-none -mx-1 flex items-center gap-1 overflow-x-auto px-1 pb-0.5"
+        >
+          {kindFilters.map((filter) => {
+            const isActive = kind === filter.id;
+            return (
+              <button
+                key={filter.id}
+                type="button"
+                role="radio"
+                aria-checked={isActive}
+                onClick={() => setKind(filter.id)}
+                className={cn(
+                  'shrink-0 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors',
+                  'focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-2',
+                  isActive
+                    ? 'bg-sidebar-accent text-foreground'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/50',
+                )}
               >
-                <FolderIcon className="text-muted-foreground size-3.5 shrink-0" />
-                <span className="truncate">{selectedRepository?.label}</span>
-              </SelectTrigger>
-              <SelectContent align="start">
-                {repositories.map((repository) => (
-                  <SelectItem key={repository.id} value={repository.id}>
-                    {repository.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div
-            role="radiogroup"
-            aria-label="Integration type"
-            className="scrollbar-none -mx-1 flex items-center gap-1 overflow-x-auto px-1 pb-0.5"
-          >
-            {kindFilters.map((filter) => {
-              const isActive = kind === filter.id;
-
-              return (
-                <button
-                  key={filter.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={isActive}
-                  onClick={() => setKind(filter.id)}
-                  className={cn(
-                    'shrink-0 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors',
-                    'focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-2',
-                    isActive
-                      ? 'bg-sidebar-accent text-foreground'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/50',
-                  )}
-                >
-                  {filter.label}
-                </button>
-              );
-            })}
-          </div>
+                {filter.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto pb-8">
-        {projects.isError ||
-        plugins.isError ||
-        providers.isError ||
-        secrets.isError ||
-        github.isError ? (
+        {plugins.isError || github.isError ? (
           <p role="alert" className="text-destructive mb-4 text-sm">
             Integrations are unavailable while the Vora API is offline.
           </p>
@@ -503,40 +316,72 @@ export function CustomizeMarketplace() {
           <>
             <IntegrationSection
               title="Added"
-              groups={addedGroups}
+              integrations={added}
               onDisconnect={handleDisconnect}
               onSettings={handleSettings}
             />
             <IntegrationSection
               title="Discover"
-              groups={discoverGroups}
+              integrations={discover}
               onConnect={handleConnect}
             />
           </>
         ) : (
           <Empty className="border-border/60 bg-card/40 mt-2 border border-dashed py-14">
             <EmptyHeader>
-              <EmptyTitle>No integrations found</EmptyTitle>
+              <div className="text-muted-foreground mb-1 flex gap-2">
+                <PlugsConnectedIcon className="size-5" />
+                <GraduationCapIcon className="size-5" />
+              </div>
+              <EmptyTitle>Nothing here yet</EmptyTitle>
               <EmptyDescription>
-                Add a model provider with your own credentials, or clear filters.
+                Add an MCP server to give Vora more tools, or create a skill to reuse instructions
+                across tasks.
               </EmptyDescription>
             </EmptyHeader>
             <div className="flex gap-2">
-              <Button type="button" size="sm" onClick={openCreateProvider}>
-                Add provider
+              <Button type="button" size="sm" onClick={openAddMcp}>
+                Add MCP server
               </Button>
-              <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
-                Clear filters
+              <Button type="button" variant="outline" size="sm" onClick={openAddSkill}>
+                New skill
               </Button>
             </div>
+            {query || kind !== 'all' ? (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="text-muted-foreground hover:text-foreground mt-1 inline-flex items-center gap-1 text-xs"
+              >
+                Clear filters
+              </button>
+            ) : null}
           </Empty>
         )}
+
+        <div className="border-border/60 mt-4 flex items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-3">
+          <p className="text-muted-foreground text-[13px]">
+            Looking for model providers or API keys?
+          </p>
+          <Link
+            href="/settings/ai"
+            className="text-foreground inline-flex items-center gap-1 text-[13px] font-medium underline-offset-2 hover:underline"
+          >
+            Open AI settings
+            <ArrowSquareOutIcon className="size-3.5" />
+          </Link>
+        </div>
       </div>
 
-      <ProviderByokDialog
-        open={providerDialogOpen}
-        onOpenChange={setProviderDialogOpen}
-        provider={editingProvider}
+      <McpEditorDialog
+        open={mcpDialogOpen}
+        onOpenChange={setMcpDialogOpen}
+        plugin={editingPlugin}
+      />
+      <SkillEditorDialog
+        open={skillDialogOpen}
+        onOpenChange={setSkillDialogOpen}
+        skill={editingSkill}
       />
       {repositoryDialogOpen ? (
         <ProjectConfigDialog open onOpenChange={setRepositoryDialogOpen} />

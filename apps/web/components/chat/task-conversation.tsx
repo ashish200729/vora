@@ -166,6 +166,7 @@ export function TaskConversation({ taskId }: { taskId: string }) {
           providerModelId: payload.modelId === AUTO_MODEL_ID ? undefined : payload.modelId,
           metadata: {
             pluginIds: payload.pluginIds,
+            skillIds: payload.skillIds,
           },
         },
         idempotencyKey: createIdempotencyKey('follow-up'),
