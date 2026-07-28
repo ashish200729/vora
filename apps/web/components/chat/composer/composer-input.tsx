@@ -7,6 +7,7 @@ import type { UseChatComposerReturn } from '@/hooks/use-chat-composer';
 import { cn } from '@/lib/utils';
 
 import { ComposerModelSelector } from './composer-model-selector';
+import { ComposerToolsSelector } from './composer-tools-selector';
 
 interface ComposerInputProps {
   composer: Pick<
@@ -16,6 +17,10 @@ interface ComposerInputProps {
     | 'models'
     | 'selectedModel'
     | 'setModelId'
+    | 'plugins'
+    | 'skills'
+    | 'togglePlugin'
+    | 'toggleSkill'
     | 'canSubmit'
     | 'isSubmitting'
     | 'submit'
@@ -56,11 +61,19 @@ export function ComposerInput({ composer }: ComposerInputProps) {
       />
 
       <div className="flex items-center justify-between gap-3">
-        <ComposerModelSelector
-          models={composer.models}
-          selectedModel={composer.selectedModel}
-          onSelectModel={composer.setModelId}
-        />
+        <div className="flex min-w-0 items-center gap-1">
+          <ComposerModelSelector
+            models={composer.models}
+            selectedModel={composer.selectedModel}
+            onSelectModel={composer.setModelId}
+          />
+          <ComposerToolsSelector
+            plugins={composer.plugins}
+            skills={composer.skills}
+            onTogglePlugin={composer.togglePlugin}
+            onToggleSkill={composer.toggleSkill}
+          />
+        </div>
 
         <button
           type="button"

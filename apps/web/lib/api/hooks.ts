@@ -206,6 +206,7 @@ export function useStartTask() {
       prompt: string;
       providerModelId?: string;
       pluginIds: string[];
+      skillIds?: string[];
       mode?: CreateTaskInput['mode'];
       metadata?: Record<string, unknown>;
     }) => {
@@ -225,9 +226,17 @@ export function useStartTask() {
           title,
           prompt: input.prompt,
           mode,
-          metadata: { ...input.metadata, pluginIds: input.pluginIds },
+          metadata: {
+            ...input.metadata,
+            pluginIds: input.pluginIds,
+            skillIds: input.skillIds ?? [],
+          },
           providerModelId: input.providerModelId || undefined,
-          runMetadata: { ...input.metadata, pluginIds: input.pluginIds },
+          runMetadata: {
+            ...input.metadata,
+            pluginIds: input.pluginIds,
+            skillIds: input.skillIds ?? [],
+          },
         } satisfies StartTaskInput,
         { idempotencyKey: createIdempotencyKey('task-start') },
       );
@@ -411,6 +420,22 @@ export function usePlugins() {
   return useQuery({
     queryKey: apiKeys.plugins,
     queryFn: () => api.get<ListResponse<Plugin>>('plugins').then((data) => data.items),
+  });
+}
+
+export function useCreatePlugin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: {
+      name: string;
+      type: Plugin['type'];
+      endpoint?: string | null;
+      command?: string | null;
+      args?: unknown[];
+      projectId?: string | null;
+      enabled?: boolean;
+    }) => api.post<Plugin>('plugins', input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: apiKeys.plugins }),
   });
 }
 

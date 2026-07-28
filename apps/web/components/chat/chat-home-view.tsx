@@ -40,6 +40,7 @@ export function ChatHomeView({ onSubmit, githubResult }: ChatHomeViewProps) {
           prompt: payload.message,
           providerModelId: payload.modelId === AUTO_MODEL_ID ? undefined : payload.modelId,
           pluginIds: payload.pluginIds,
+          skillIds: payload.skillIds,
           mode: payload.mode,
         });
         router.push(`/tasks/${task.id}`);

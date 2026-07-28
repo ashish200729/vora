@@ -2,9 +2,10 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import { useModels, useProjects } from '@/lib/api/hooks';
+import { useModels, usePlugins, useProjects } from '@/lib/api/hooks';
 import type { TaskMode } from '@/lib/api/types';
 import type { ChatComposerState, ChatSubmitPayload } from '@/types/chat';
+import { useSkills } from '@/lib/skills/store';
 
 export const AUTO_MODEL_ID = 'auto';
 
@@ -24,6 +25,8 @@ export function useChatComposer(options: UseChatComposerOptions = {}) {
   } = options;
   const projectsQuery = useProjects();
   const modelsQuery = useModels();
+  const pluginsQuery = usePlugins();
+  const skills = useSkills();
 
   const [message, setMessage] = useState('');
   const [selectedRepositoryId, setRepositoryIdState] = useState<string | null>(initialRepositoryId);
@@ -32,6 +35,8 @@ export function useChatComposer(options: UseChatComposerOptions = {}) {
   const [mode, setMode] = useState<TaskMode | undefined>();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitLockRef = useRef(false);
+  const [pluginOverrides, setPluginOverrides] = useState<Record<string, boolean>>({});
+  const [skillOverrides, setSkillOverrides] = useState<Record<string, boolean>>({});
 
   const repositories = useMemo(
     () =>
@@ -52,6 +57,65 @@ export function useChatComposer(options: UseChatComposerOptions = {}) {
       })),
     ],
     [modelsQuery.data],
+  );
+
+  const plugins = useMemo(
+    () =>
+      (pluginsQuery.data ?? []).map((plugin) => {
+        const override = pluginOverrides[plugin.id];
+        return {
+          id: plugin.id,
+          name: plugin.name,
+          type: plugin.type,
+          enabled: override ?? plugin.enabled,
+        };
+      }),
+    [pluginsQuery.data, pluginOverrides],
+  );
+
+  const composerSkills = useMemo(
+    () =>
+      skills.map((skill) => {
+        const override = skillOverrides[skill.id];
+        return {
+          id: skill.id,
+          name: skill.name,
+          enabled: override ?? skill.enabled,
+        };
+      }),
+    [skills, skillOverrides],
+  );
+
+  const enabledPluginIds = useMemo(
+    () => plugins.filter((plugin) => plugin.enabled).map((plugin) => plugin.id),
+    [plugins],
+  );
+
+  const enabledSkillIds = useMemo(
+    () => composerSkills.filter((skill) => skill.enabled).map((skill) => skill.id),
+    [composerSkills],
+  );
+
+  const togglePlugin = useCallback(
+    (pluginId: string) => {
+      setPluginOverrides((current) => {
+        const plugin = (pluginsQuery.data ?? []).find((row) => row.id === pluginId);
+        const currentEnabled = current[pluginId] ?? plugin?.enabled ?? false;
+        return { ...current, [pluginId]: !currentEnabled };
+      });
+    },
+    [pluginsQuery.data],
+  );
+
+  const toggleSkill = useCallback(
+    (skillId: string) => {
+      setSkillOverrides((current) => {
+        const skill = skills.find((row) => row.id === skillId);
+        const currentEnabled = current[skillId] ?? skill?.enabled ?? false;
+        return { ...current, [skillId]: !currentEnabled };
+      });
+    },
+    [skills],
   );
 
   const resolvedModelId = models.some((model) => model.id === modelId)
@@ -96,7 +160,8 @@ export function useChatComposer(options: UseChatComposerOptions = {}) {
       repositoryId,
       modelId: resolvedModelId,
       mode,
-      pluginIds: [],
+      pluginIds: enabledPluginIds,
+      skillIds: enabledSkillIds,
     };
 
     submitLockRef.current = true;
@@ -111,7 +176,7 @@ export function useChatComposer(options: UseChatComposerOptions = {}) {
       submitLockRef.current = false;
       setIsSubmitting(false);
     }
-  }, [message, mode, resolvedModelId, onSubmit, repositoryId]);
+  }, [message, mode, resolvedModelId, onSubmit, repositoryId, enabledPluginIds, enabledSkillIds]);
 
   const applyPrompt = useCallback((prompt: string, nextMode?: TaskMode) => {
     setMessage(prompt);
@@ -135,8 +200,15 @@ export function useChatComposer(options: UseChatComposerOptions = {}) {
     setMode,
     repositories,
     models,
+    plugins,
+    skills: composerSkills,
+    enabledPluginIds,
+    enabledSkillIds,
+    togglePlugin,
+    toggleSkill,
     projectsQuery,
     modelsQuery,
+    pluginsQuery,
     requireRepository,
     selectedRepository,
     selectedModel,

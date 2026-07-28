@@ -1,5 +1,5 @@
-import { redirect } from 'next/navigation';
+import { SettingsShell } from '@/components/settings/settings-shell';
 
-export default function SettingsLayout() {
-  redirect('/customize');
+export default function SettingsLayout({ children }: { children: React.ReactNode }) {
+  return <SettingsShell>{children}</SettingsShell>;
 }

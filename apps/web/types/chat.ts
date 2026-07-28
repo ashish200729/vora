@@ -15,16 +15,6 @@ export interface ChatModel {
   provider: string;
 }
 
-export type ChatPluginBrand =
-  'workos' | 'linear' | 'jira' | 'asana' | 'notion' | 'sentry' | 'axiom' | 'datadog';
-
-export interface ChatPlugin {
-  id: string;
-  name: string;
-  brand: ChatPluginBrand;
-  enabled: boolean;
-}
-
 export interface ChatQuickAction {
   id: string;
   title: string;
@@ -34,12 +24,19 @@ export interface ChatQuickAction {
   iconClassName: string;
 }
 
+export interface ChatSkill {
+  id: string;
+  name: string;
+  enabled: boolean;
+}
+
 export interface ChatSubmitPayload {
   message: string;
   repositoryId: string | null;
   modelId: string;
   mode?: TaskMode;
   pluginIds: string[];
+  skillIds: string[];
 }
 
 export interface ChatComposerState {
